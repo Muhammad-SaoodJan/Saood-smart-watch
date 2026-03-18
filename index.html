@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saood Smart Watch</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00f2ff;
+            --secondary: #6c5ce7;
+            --success: #00ff88;
+            --danger: #ff4757;
+            --text: #ffffff;
+            --text-muted: #7f8fa6;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: radial-gradient(ellipse at 30% 30%, #0d1b2a 0%, #0a0a0f 60%, #050508 100%);
+            font-family: 'Rajdhani', sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; color: var(--text); overflow: hidden;
+        }
+        .bg-glow { position: fixed; border-radius: 50%; filter: blur(120px); opacity: 0.12; z-index: -1; pointer-events: none; }
+        .bg-1 { width: 600px; height: 600px; background: var(--primary); top: -200px; left: -200px; }
+        .bg-2 { width: 500px; height: 500px; background: var(--secondary); bottom: -200px; right: -200px; }
+
+        /* Watch container */
+        .watch-container { position: relative; width: 360px; height: 360px; }
+        .band-top, .band-bottom {
+            position: absolute; left: 50%; transform: translateX(-50%);
+            width: 112px; height: 38px; background: linear-gradient(180deg, #1a1a22, #141419);
+            border-radius: 6px; z-index: -1;
+        }
+        .band-top { top: -28px; border-top: 2px solid #2a2a35; }
+        .band-bottom { bottom: -28px; border-bottom: 2px solid #2a2a35; }
+        .crown {
+            position: absolute; right: -18px; top: 50%; transform: translateY(-60%);
+            width: 16px; height: 52px;
+            background: linear-gradient(90deg, #222, #444, #333, #555, #333);
+            border-radius: 4px; z-index: 10; box-shadow: 2px 0 8px rgba(0,0,0,0.5);
+        }
+        .crown::after {
+            content: ''; position: absolute; top: 50%; left: 2px; right: 2px;
+            height: 2px; background: rgba(255,255,255,0.15); transform: translateY(-50%);
+        }
+        .side-btn {
+            position: absolute; left: -15px; top: 63%;
+            width: 13px; height: 26px;
+            background: linear-gradient(90deg, #1e1e24, #333);
+            border-radius: 3px; z-index: 10;
+        }
+
+        /* Watch face */
+        .watch-body {
+            width: 100%; height: 100%;
+            background: linear-gradient(145deg, #1c1c24, #0e0e12);
+            border-radius: 50%;
+            box-shadow:
+                0 0 0 11px #22222c,
+                0 0 0 12px rgba(0,242,255,0.08),
+                0 30px 80px rgba(0,0,0,0.9),
+                inset 0 0 40px rgba(0,0,0,0.6),
+                inset 0 2px 3px rgba(255,255,255,0.05);
+            position: relative;
+            display: flex; flex-direction: column; align-items: center;
+            overflow: hidden; transition: box-shadow 0.3s;
+        }
+        .watch-body::before {
+            content: ''; position: absolute; top: -5%; left: -5%; width: 58%; height: 52%;
+            background: radial-gradient(ellipse at 30% 20%, rgba(255,255,255,0.07) 0%, transparent 70%);
+            border-radius: 50%; pointer-events: none; z-index: 20;
+        }
+        .vibrating {
+            animation: shake 0.5s ease-in-out;
+            box-shadow: 0 0 0 11px #22222c, 0 0 0 13px rgba(255,71,87,0.4),
+                0 30px 80px rgba(0,0,0,0.9), 0 0 60px rgba(255,71,87,0.3),
+                inset 0 0 40px rgba(0,0,0,0.6) !important;
+        }
+        @keyframes shake {
+            0%,100%{transform:translateX(0) rotate(0deg);}
+            20%{transform:translateX(-8px) rotate(-1.5deg);}
+            40%{transform:translateX(8px) rotate(1.5deg);}
+            60%{transform:translateX(-6px) rotate(-1deg);}
+            80%{transform:translateX(6px) rotate(1deg);}
+        }
+        .notch {
+            position: absolute; top: 16px; width: 48px; height: 4px;
+            background: rgba(255,255,255,0.06); border-radius: 2px; z-index: 6;
+        }
+
+        /* ── TOP ROW ── */
+        .top-row {
+            position: absolute; top: 52px; left: 0; right: 0;
+            padding: 0 52px;
+            display: flex; justify-content: space-between; align-items: center;
+            z-index: 8;
+        }
+
+        /* Left icons — horizontal row: alarm then water */
+        .status-icons { display: flex; flex-direction: row; gap: 10px; align-items: center; }
+        .status-item  { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+
+        .si-icon {
+            width: 24px; height: 24px; border-radius: 7px;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .si-icon svg { width: 13px; height: 13px; display: block; }
+        .si-alarm { background: linear-gradient(135deg,#ff4757,#ff6b7a); box-shadow: 0 2px 8px rgba(255,71,87,0.45); }
+        .si-water { background: linear-gradient(135deg,#00a8ff,#00d2d3); box-shadow: 0 2px 8px rgba(0,168,255,0.45); }
+
+        .led {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.3s;
+        }
+        .led.green { background: var(--success); box-shadow: 0 0 8px var(--success), 0 0 14px rgba(0,255,136,0.4); border-color: transparent; }
+        .led.blink { background: var(--primary); box-shadow: 0 0 8px var(--primary); border-color: transparent; animation: led-blink 0.8s infinite; }
+        @keyframes led-blink { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:0.2;transform:scale(0.8);} }
+
+        .si-label {
+            font-size: 0.42rem; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 1px;
+            font-family: 'Rajdhani', sans-serif; font-weight: 600;
+        }
+
+        /* Right water badge */
+        .water-badge {
+            background: rgba(0,168,255,0.15); border: 1px solid rgba(0,242,255,0.35);
+            padding: 5px 10px; border-radius: 12px;
+            font-size: 0.62rem; font-weight: 700; color: var(--primary);
+            font-family: 'Orbitron', monospace; letter-spacing: 0.5px; white-space: nowrap;
+            box-shadow: 0 0 10px rgba(0,242,255,0.1);
+        }
+
+        /* ── TIME BLOCK ── */
+        .time-block {
+            margin-top: 100px; text-align: center; z-index: 6; line-height: 1;
+        }
+        .time {
+            font-family: 'Orbitron', monospace; font-size: 2.85rem; font-weight: 700; letter-spacing: 2px;
+            color: #fff; text-shadow: 0 0 20px rgba(0,242,255,0.35), 0 0 40px rgba(0,242,255,0.12);
+        }
+        .ampm {
+            font-family: 'Orbitron', monospace; font-size: 0.62rem;
+            color: var(--primary); letter-spacing: 2px; margin-top: 3px; opacity: 0.9;
+        }
+        .date {
+            font-size: 0.58rem; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 2.5px; margin-top: 4px;
+            font-family: 'Rajdhani', sans-serif; font-weight: 500;
+        }
+
+        .divider {
+            width: 62%; height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(0,242,255,0.2), transparent);
+            margin: 8px 0 6px; z-index: 6;
+        }
+
+        /* ── CARDS ── */
+        .cards-area { width: 80%; display: flex; flex-direction: column; gap: 5px; z-index: 6; }
+
+        .card {
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.09);
+            border-radius: 10px; padding: 6px 9px;
+            display: flex; align-items: center;
+            backdrop-filter: blur(6px); transition: background 0.15s, transform 0.1s;
+        }
+        .card:active { transform: scale(0.97); background: rgba(255,255,255,0.08); }
+
+        .icon-box {
+            width: 28px; height: 28px; border-radius: 7px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; margin-right: 8px;
+        }
+        .icon-box svg { width: 15px; height: 15px; display: block; }
+        .icon-alarm { background: linear-gradient(135deg,#ff4757,#ff6b7a); box-shadow: 0 2px 8px rgba(255,71,87,0.35); }
+        .icon-water { background: linear-gradient(135deg,#00a8ff,#00d2d3); box-shadow: 0 2px 8px rgba(0,168,255,0.35); }
+        .icon-sound { background: linear-gradient(135deg,#00f2ff,#00a8ff);  box-shadow: 0 2px 8px rgba(0,242,255,0.35); }
+
+        .info { flex: 1; min-width: 0; }
+        .label {
+            font-size: 0.46rem; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 1.5px;
+            font-family: 'Rajdhani', sans-serif; font-weight: 600;
+        }
+        .value {
+            font-size: 0.68rem; font-weight: 700; margin-top: 1px;
+            color: #fff; font-family: 'Rajdhani', sans-serif;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .control { margin-left: 5px; flex-shrink: 0; }
+
+        .time-input {
+            background: rgba(0,242,255,0.08); border: 1px solid rgba(0,242,255,0.25);
+            color: var(--primary); padding: 3px 4px; border-radius: 6px;
+            font-size: 0.58rem; font-weight: 700; outline: none; cursor: pointer; width: 55px;
+            font-family: 'Orbitron', monospace;
+        }
+        .time-input::-webkit-calendar-picker-indicator {
+            filter: invert(1) brightness(0.5) sepia(1) saturate(10) hue-rotate(170deg);
+            cursor: pointer; width: 9px;
+        }
+
+        .add-btn {
+            width: 26px; height: 26px; border-radius: 50%; border: none;
+            background: linear-gradient(135deg,#00a8ff,#00d2d3);
+            color: #000; font-size: 1rem; font-weight: 900;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 10px rgba(0,168,255,0.5); transition: transform 0.1s;
+        }
+        .add-btn:active { transform: scale(0.88); }
+
+        .toggle { position: relative; width: 30px; height: 16px; cursor: pointer; display: block; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; inset: 0; background: rgba(255,255,255,0.1);
+            border-radius: 20px; transition: 0.3s; border: 1px solid rgba(255,255,255,0.15);
+        }
+        .slider::before {
+            content: ''; position: absolute; width: 10px; height: 10px;
+            background: rgba(255,255,255,0.45); border-radius: 50%; top: 2px; left: 2px; transition: 0.3s;
+        }
+        .toggle input:checked + .slider { background: rgba(0,242,255,0.25); border-color: rgba(0,242,255,0.4); }
+        .toggle input:checked + .slider::before { transform: translateX(14px); background: var(--primary); box-shadow: 0 0 6px var(--primary); }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+            display: none; justify-content: center; align-items: center;
+            z-index: 100; backdrop-filter: blur(12px);
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-box {
+            background: linear-gradient(145deg,#1e1e28,#0d0d14);
+            border: 1px solid rgba(0,242,255,0.3);
+            padding: 28px 24px; border-radius: 20px; text-align: center; width: 260px;
+            animation: slideUp 0.3s ease;
+            box-shadow: 0 0 60px rgba(0,242,255,0.1), 0 30px 80px rgba(0,0,0,0.8);
+        }
+        @keyframes slideUp { from{transform:translateY(30px);opacity:0;} to{transform:translateY(0);opacity:1;} }
+        .modal-icon { font-size: 2.5rem; margin-bottom: 10px; }
+        .modal-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; font-family: 'Orbitron', monospace; color: var(--primary); }
+        .modal-msg { color: var(--text-muted); margin-bottom: 20px; font-size: 0.9rem; font-family: 'Rajdhani', sans-serif; }
+        .modal-btn { background: linear-gradient(135deg,var(--primary),#00a8ff); border: none; color: #000; padding: 9px 28px; border-radius: 20px; font-weight: 700; cursor: pointer; font-family: 'Orbitron', monospace; font-size: 0.75rem; letter-spacing: 1px; }
+
+        .toast {
+            position: fixed; bottom: 30px; left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: linear-gradient(145deg,#1e1e28,#0d0d14);
+            border: 1px solid var(--success); color: var(--success);
+            padding: 10px 22px; border-radius: 20px; font-weight: 600; font-size: 0.8rem;
+            transition: transform 0.3s ease; z-index: 50;
+            font-family: 'Rajdhani', sans-serif; letter-spacing: 0.5px;
+            box-shadow: 0 0 20px rgba(0,255,136,0.15);
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+    </style>
+</head>
+<body>
+    <div class="bg-glow bg-1"></div>
+    <div class="bg-glow bg-2"></div>
+
+    <div class="watch-container">
+        <div class="band-top"></div>
+        <div class="band-bottom"></div>
+
+        <div class="watch-body" id="watchBody">
+            <div class="notch"></div>
+            <div class="crown"></div>
+            <div class="side-btn"></div>
+
+            <!-- TOP ROW -->
+            <div class="top-row">
+                <!-- LEFT: Alarm icon + LED, Water icon + LED -->
+                <div class="status-icons">
+                    <div class="status-item">
+                        <div class="si-icon si-alarm">
+                            <svg viewBox="0 0 24 24" fill="none">
+                                <circle cx="12" cy="13" r="7" stroke="white" stroke-width="2.2" fill="none"/>
+                                <path d="M12 10v3l2 2" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M4 6L2 4M20 6l2-2" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div class="led" id="alarmLed"></div>
+                        <span class="si-label">Alarm</span>
+                    </div>
+                    <div class="status-item">
+                        <div class="si-icon si-water">
+                            <svg viewBox="0 0 24 24" fill="none">
+                                <path d="M12 3C12 3 5 10.5 5 15a7 7 0 0014 0C19 10.5 12 3 12 3z" stroke="white" stroke-width="2" stroke-linejoin="round" fill="rgba(255,255,255,0.2)"/>
+                                <path d="M9 16a3 3 0 003 3" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+                            </svg>
+                        </div>
+                        <div class="led" id="waterLed"></div>
+                        <span class="si-label">H₂O</span>
+                    </div>
+                </div>
+                <!-- RIGHT: water count -->
+                <div class="water-badge" id="waterBadge">0/14</div>
+            </div>
+
+            <!-- TIME -->
+            <div class="time-block">
+                <div class="time" id="timeDisplay">00:00</div>
+                <div class="ampm" id="ampmDisplay">AM</div>
+                <div class="date" id="dateDisplay">Loading...</div>
+            </div>
+
+            <div class="divider"></div>
+
+            <!-- 3 CARDS -->
+            <div class="cards-area">
+                <!-- Alarm card -->
+                <div class="card">
+                    <div class="icon-box icon-alarm">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <circle cx="12" cy="13" r="7" stroke="white" stroke-width="2.2" fill="none"/>
+                            <path d="M12 10v3l2 2" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                            <path d="M4 6L2 4M20 6l2-2" stroke="white" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="info">
+                        <div class="label">Wake Up</div>
+                        <div class="value" id="alarmValue">Not Set</div>
+                    </div>
+                    <div class="control">
+                        <input type="time" class="time-input" id="alarmInput" onchange="setAlarm()">
+                    </div>
+                </div>
+
+                <!-- Water card -->
+                <div class="card">
+                    <div class="icon-box icon-water">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M12 3C12 3 5 10.5 5 15a7 7 0 0014 0C19 10.5 12 3 12 3z" stroke="white" stroke-width="2" stroke-linejoin="round" fill="rgba(255,255,255,0.2)"/>
+                            <path d="M9 16a3 3 0 003 3" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                    <div class="info">
+                        <div class="label">Next Drink</div>
+                        <div class="value" id="nextDrink">--:--</div>
+                    </div>
+                    <div class="control">
+                        <button class="add-btn" onclick="addWater()">+</button>
+                    </div>
+                </div>
+
+                <!-- Sound card -->
+                <div class="card">
+                    <div class="icon-box icon-sound">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 00-5-5.917V4a1 1 0 00-2 0v1.083A6 6 0 006 11v3.159c0 .538-.214 1.055-.595 1.437L4 17h5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M12 21a2 2 0 002-2h-4a2 2 0 002 2z" fill="white"/>
+                        </svg>
+                    </div>
+                    <div class="info">
+                        <div class="label">Alarm Sound</div>
+                        <div class="value" id="soundStatus">ON</div>
+                    </div>
+                    <div class="control">
+                        <label class="toggle">
+                            <input type="checkbox" id="soundToggle" checked onchange="toggleSound()">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal-box">
+            <div class="modal-icon" id="modalIcon">⏰</div>
+            <div class="modal-title" id="modalTitle">Alarm!</div>
+            <div class="modal-msg" id="modalMsg">Time to wake up!</div>
+            <button class="modal-btn" onclick="closeModal()">DISMISS</button>
+        </div>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <script>
+        const CONFIG = { maxWater: 14, reminderHours: 1 };
+        let state = { alarmTime: null, waterCount: 0, lastDrinkTime: null, lastReset: new Date().toDateString(), soundEnabled: true };
+
+        const els = {
+            time: document.getElementById('timeDisplay'), ampm: document.getElementById('ampmDisplay'),
+            date: document.getElementById('dateDisplay'), alarmInput: document.getElementById('alarmInput'),
+            alarmValue: document.getElementById('alarmValue'), alarmLed: document.getElementById('alarmLed'),
+            waterBadge: document.getElementById('waterBadge'), waterLed: document.getElementById('waterLed'),
+            nextDrink: document.getElementById('nextDrink'), watchBody: document.getElementById('watchBody'),
+            modal: document.getElementById('modal'), modalIcon: document.getElementById('modalIcon'),
+            modalTitle: document.getElementById('modalTitle'), modalMsg: document.getElementById('modalMsg'),
+            toast: document.getElementById('toast'), soundToggle: document.getElementById('soundToggle'),
+            soundStatus: document.getElementById('soundStatus')
+        };
+
+        function init() {
+            loadState(); updateClock(); checkDailyReset(); updateWaterUI();
+            setInterval(updateClock, 1000); setInterval(checkWaterTimer, 60000);
+        }
+
+        function updateClock() {
+            const now = new Date(); let h = now.getHours(), m = now.getMinutes();
+            const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+            els.time.textContent = `${h}:${m < 10 ? '0'+m : m}`;
+            els.ampm.textContent = ap;
+            els.date.textContent = now.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+            if (state.alarmTime) {
+                const [ah, am] = state.alarmTime.split(':');
+                if (parseInt(ah) === now.getHours() && parseInt(am) === now.getMinutes() && now.getSeconds() === 0) triggerAlarm();
+            }
+        }
+
+        function setAlarm() {
+            const val = els.alarmInput.value; if (!val) return;
+            state.alarmTime = val;
+            const [h, m] = val.split(':');
+            els.alarmValue.textContent = `${parseInt(h)%12||12}:${m} ${parseInt(h)>=12?'PM':'AM'}`;
+            els.alarmLed.classList.add('green');
+            saveState(); showToast('Alarm Set ⏰');
+        }
+
+        function triggerAlarm() {
+            els.watchBody.classList.add('vibrating');
+            setTimeout(() => els.watchBody.classList.remove('vibrating'), 2000);
+            if (navigator.vibrate) navigator.vibrate([300,100,300,100,300]);
+            showModal('⏰', 'Wake Up!', 'Time to start your day!');
+            if (state.soundEnabled) playAlarmSound();
+        }
+
+        function playAlarmSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                [0,500,1000,1500,2000,2500,3000].forEach((d,i) => setTimeout(() => {
+                    const o = ctx.createOscillator(), g = ctx.createGain();
+                    o.connect(g); g.connect(ctx.destination);
+                    o.frequency.value = i===3?1100:880; o.type='sine';
+                    g.gain.setValueAtTime(0.4,ctx.currentTime);
+                    g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.4);
+                    o.start(); o.stop(ctx.currentTime+0.4);
+                }, d));
+            } catch(e) {}
+        }
+
+        function toggleSound() {
+            state.soundEnabled = els.soundToggle.checked;
+            els.soundStatus.textContent = state.soundEnabled ? 'ON' : 'OFF';
+            saveState(); showToast(state.soundEnabled ? 'Sound ON 🔔' : 'Sound OFF 🔕');
+        }
+
+        function addWater() {
+            if (state.waterCount >= CONFIG.maxWater) { showToast('Daily goal reached! 🎉'); return; }
+            state.waterCount++; state.lastDrinkTime = Date.now();
+            els.waterLed.classList.remove('blink'); els.waterLed.classList.add('green');
+            setTimeout(() => { if (state.waterCount < CONFIG.maxWater) els.waterLed.classList.remove('green'); }, 2000);
+            saveState(); updateWaterUI();
+            if (state.waterCount === CONFIG.maxWater) showModal('🎉','Goal Achieved!','You drank 14 glasses today!');
+            else showToast('Water logged! 💧');
+        }
+
+        function updateWaterUI() {
+            els.waterBadge.textContent = `${state.waterCount}/${CONFIG.maxWater}`;
+            if (state.waterCount >= CONFIG.maxWater) { els.waterLed.classList.add('green'); els.nextDrink.textContent = 'Done ✓'; }
+        }
+
+        function checkWaterTimer() {
+            if (state.waterCount >= CONFIG.maxWater || !state.lastDrinkTime) return;
+            const hrs = (Date.now() - state.lastDrinkTime) / 3600000;
+            if (hrs >= CONFIG.reminderHours) { els.waterLed.classList.add('blink'); els.nextDrink.textContent = 'Now!'; return; }
+            els.waterLed.classList.remove('blink');
+            const next = new Date(state.lastDrinkTime + CONFIG.reminderHours * 3600000);
+            let h = next.getHours(), m = next.getMinutes(), ap = h>=12?'PM':'AM'; h = h%12||12;
+            els.nextDrink.textContent = `${h}:${m<10?'0'+m:m}`;
+        }
+
+        function checkDailyReset() {
+            const today = new Date().toDateString();
+            if (state.lastReset !== today) {
+                state.waterCount=0; state.lastReset=today; state.lastDrinkTime=null;
+                els.waterLed.classList.remove('green','blink');
+                saveState(); updateWaterUI();
+            }
+        }
+
+        function showModal(icon,title,msg) { els.modalIcon.textContent=icon; els.modalTitle.textContent=title; els.modalMsg.textContent=msg; els.modal.classList.add('show'); }
+        function closeModal() { els.modal.classList.remove('show'); if(navigator.vibrate)navigator.vibrate(0); }
+        function showToast(msg) { els.toast.textContent=msg; els.toast.classList.add('show'); setTimeout(()=>els.toast.classList.remove('show'),3000); }
+        function saveState() { try{localStorage.setItem('chronos',JSON.stringify(state));}catch(e){} }
+        function loadState() {
+            try {
+                const s = JSON.parse(localStorage.getItem('chronos')); if(!s)return;
+                Object.assign(state,s);
+                if (state.alarmTime) {
+                    els.alarmInput.value = state.alarmTime;
+                    const [h,m] = state.alarmTime.split(':');
+                    els.alarmValue.textContent = `${parseInt(h)%12||12}:${m} ${parseInt(h)>=12?'PM':'AM'}`;
+                    els.alarmLed.classList.add('green');
+                }
+                els.soundToggle.checked = state.soundEnabled;
+                els.soundStatus.textContent = state.soundEnabled ? 'ON' : 'OFF';
+            } catch(e) {}
+        }
+        init();
+    </script>
+</body>
+</html>
